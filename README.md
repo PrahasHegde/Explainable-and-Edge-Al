@@ -109,33 +109,26 @@ Developing a high-speed, reliable vehicle verification system that performs loca
 ### Technical Overview
 
 **Model Optimization:**
-- Base Model: MobileNetV2 (efficient architecture for edge devices)
-- Target Sparsity: **50%**
-- Target Accuracy: **>95%** (only minimal degradation acceptable)
-- Hardware Target:  NVIDIA Jetson Nano
+- Base Model: ResNet18, pre-trained on ImageNet and adapted to CIFAR-10
+- Target Sparsity: **50%** of the convolutional filters
+- Methods: L2-norm and first-order Taylor pruning, each one-shot and iterative (5 steps)
 
-**Optimization Comparison:**
+**Optimization Comparison** (from `EdgeAI_Pruning_Final.ipynb`):
 
-| Method | Sparsity | Accuracy Drop | Model Size | Inference Time |
-|--------|----------|---------------|------------|-----------------|
-| One-Shot Pruning | 50% | -1.2% | 6.8 MB | 65ms |
-| **Iterative L2 Pruning** | 50% | -0.5% | 6.3 MB | 62ms |
-| **Iterative Taylor Pruning** | 50% | -0.2% | **6.1 MB** | **~60ms** |
+| Method | Sparsity | Accuracy before → after | Compressed size before → after | Time per batch before → after |
+|--------|----------|-------------------------|--------------------------------|-------------------------------|
+| L2, one-shot | 50.00% | 70.33% → 69.66% | 39.62 → 21.53 MB | 29.1 → 28.7 ms |
+| L2, iterative | 50.00% | 74.09% → 83.07% | 39.62 → 21.53 MB | 34.6 → 33.8 ms |
+| Taylor, one-shot | 50.00% | 72.03% → 72.78% | 39.62 → 21.55 MB | 28.7 → 27.7 ms |
+| **Taylor, iterative** | 49.52% | 74.76% → **85.55%** | 39.62 → 21.71 MB | 31.0 → 27.6 ms |
 
-**Best Method:  Iterative Taylor Pruning**
-- Maintains 95.2% accuracy
-- Minimal performance degradation
-- Optimal model compression
+**How to read these numbers:**
+- Accuracy is measured on the CIFAR-10 test set.
+- Size is the zipped weights file. Pruned filters are set to zero, not removed, so the saving comes from compression.
+- Time is the average per batch of 100 test images on the notebook machine, not on edge hardware.
+- Each baseline had one epoch of fine-tuning. One-shot runs had one more epoch and iterative runs five more, so part of the iterative accuracy gain probably comes from the extra training.
 
-### Performance Achievements
-
-✅ **Compression**: Model size reduced from 8.9 MB → 6.1 MB (31% reduction)
-
-✅ **Latency**:  Inference at ~60ms (16. 67 FPS, exceeding >10 FPS factory requirement)
-
-✅ **Accuracy**: 95.2% maintained with only -0.2% drop from baseline
-
-✅ **Deployment Ready**: Successfully optimized for NVIDIA Jetson Nano deployment
+**Best Method: Iterative Taylor Pruning**, with the highest accuracy (85.55%) and a 45% smaller compressed file.
 
 ### System Architecture
 
@@ -167,7 +160,7 @@ The complete edge AI system comprises three layers:
 **Data Flow:**
 1. Overhead GigE cameras capture vehicle images
 2. Position sensors trigger inference pipeline
-3. Jetson Nano processes image through optimized MobileNetV2
+3. Jetson Nano processes image through pruned ResNet18
 4. TensorRT executes quantized model for ultra-low latency
 5. Classification result → Industrial Ethernet command
 6. Pneumatic gates redirect vehicle (A/B sorting)
@@ -409,7 +402,7 @@ This notebook includes:
 
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| **Base Model** | MobileNetV2 | Lightweight architecture |
+| **Base Model** | ResNet18 | Pre-trained model used for the pruning experiments |
 | **Pruning** | PyTorch Native | L2 & Taylor pruning implementation |
 | **Quantization** | TensorRT, ONNX | Model compression |
 | **Deployment** | NVIDIA Jetson Nano | Edge inference |
@@ -452,22 +445,14 @@ F1-Score:  89%
 **Model Optimization Summary:**
 
 ```
-Baseline Model:          8.9 MB, 95.4% accuracy
+Baseline (ResNet18):     39.62 MB compressed, 74.76% accuracy
 ↓
-Best Approach:           Iterative Taylor Pruning
+Best Approach:           Iterative Taylor Pruning (49.52% sparsity)
 ↓
-Optimized Model:         6.1 MB, 95.2% accuracy
-↓
-Inference Latency:       ~60ms (16. 67 FPS)
-↓
-Jetson Nano Ready:       ✓ Deployment Successful
+Pruned Model:            21.71 MB compressed, 85.55% accuracy
 ```
 
-**Factory Requirements Met:**
-- ✅ Model Size: <10 MB
-- ✅ Inference Speed: >10 FPS (achieved 16.67 FPS)
-- ✅ Accuracy:  >95% (achieved 95.2%)
-- ✅ Local Processing: ✓ Cloud-independent
+Measured on CIFAR-10. The accuracy gain includes five extra epochs of fine-tuning during iterative pruning.
 
 ---
 
@@ -479,8 +464,8 @@ Jetson Nano Ready:       ✓ Deployment Successful
 3. **Interpretability trade-offs**: Grad-CAM is precise but technical; LIME is intuitive but slower
 
 ### Edge AI
-1. **Iterative pruning outperforms one-shot**:  Taylor method preserves task-critical weights better
-2. **Edge inference is practical**: 95%+ accuracy maintained with 31% model compression
+1. **Iterative pruning outperformed one-shot**: 85.55% (Taylor) and 83.07% (L2), against 72.78% and 69.66% one-shot, probably helped by more fine-tuning
+2. **Half the filters can go**: the compressed file shrank by 45% with no loss of accuracy in the iterative runs
 3. **Hardware-aware optimization**: Jetson Nano deployment requires TensorRT optimization
 
 ---
