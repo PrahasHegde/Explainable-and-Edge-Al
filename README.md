@@ -30,9 +30,9 @@ A comprehensive portfolio exploring critical frontiers in Applied AI:  Medical I
 This repository contains a two-part portfolio addressing critical challenges in modern AI:
 
 1. **Explainable AI (XAI)**: Bridging the "trust gap" in medical imaging through interpretable deep learning
-2. **Edge AI**: Deploying optimized models for real-time inference on resource-constrained hardware
+2. **Edge AI**: Compressing a model by pruning, and designing a system that could run it on a factory floor
 
-Both projects demonstrate the transition from theoretical ML to production-ready systems that prioritize both performance and interpretability.
+The models and experiments were run in the notebooks. The factory system in Part II is a design concept and was not built or deployed.
 
 ---
 
@@ -48,12 +48,12 @@ Making opaque deep learning models transparent for clinicians in life-or-death m
 - Base:  Fine-tuned ResNet50 for binary classification
 - Task: Normal vs.  Pneumonia detection in chest X-rays
 - Training Data: Public medical imaging datasets
-- Framework: TensorFlow/PyTorch
+- Framework: PyTorch
 
 **Performance Metrics:**
 - Overall Accuracy: **87%**
 - Recall: **94%** (Critical:  ensures pneumonia cases are not missed)
-- Precision: Balanced to minimize false positives
+- Precision: **86%** (62 of 234 healthy scans were flagged as pneumonia)
 
 ### Explainability Pipeline
 
@@ -104,7 +104,10 @@ Clinician Decision Support
 
 ### The Challenge
 
-Developing a high-speed, reliable vehicle verification system that performs local inference on factory floors without cloud dependency.  The system must operate in real-time with minimal latency while maintaining accuracy standards.
+The use case is automated quality inspection of beverage bottles. A line filling 500 bottles per minute leaves about 120 ms per bottle to spot fill-level, cap, label and glass defects without relying on the cloud. That calls for a small, fast model, so this part has two tasks:
+
+1. **Model optimization (implemented):** prune a pre-trained ResNet18 by 50%.
+2. **System design (concept only):** plan an edge system around the pruned model.
 
 ### Technical Overview
 
@@ -132,38 +135,32 @@ Developing a high-speed, reliable vehicle verification system that performs loca
 
 ### System Architecture
 
-The complete edge AI system comprises three layers:
+> **Design concept.** This system was planned on paper and was not built or tested. The full design is in `Assignment 2_Task_2.pdf`.
 
 ```
 ┌─────────────────────────────────────────────────┐
-│         DECISION LAYER                          │
-│  Industrial Ethernet → Pneumatic Sorting Gates   │
-│         (Gate A / Gate B Control)               │
-└────────────────────┬────────────────────────────┘
-                     ↑
+│  DECISION LAYER                                 │
+│  PLC → pneumatic arm rejects defective bottles  │
+└────────────────────────┬────────────────────────┘
+                         ↑ Industrial Ethernet
 ┌─────────────────────────────────────────────────┐
-│    EDGE COMPUTING LAYER                         │
-│  NVIDIA Jetson Nano                             │
-│  - TensorRT Inference Engine                    │
-│  - Real-time Processing                         │
-│  - Local Decision Making                        │
-└────────────────────┬────────────────────────────┘
-                     ↑
+│  EDGE LAYER                                     │
+│  NVIDIA Jetson Orin Nano in a sealed enclosure  │
+│  OpenCV → pruned ResNet18 → TensorRT            │
+└────────────────────────┬────────────────────────┘
+                         ↑ GigE Vision
 ┌─────────────────────────────────────────────────┐
-│         SENSING LAYER                           │
-│  - GigE Vision Overhead Cameras                 │
-│  - Position Sensors                             │
-│  - Industrial I/O                               │
+│  SENSING LAYER                                  │
+│  3 industrial cameras, LED backlight, triggers  │
 └─────────────────────────────────────────────────┘
 ```
 
-**Data Flow:**
-1. Overhead GigE cameras capture vehicle images
-2. Position sensors trigger inference pipeline
-3. Jetson Nano processes image through pruned ResNet18
-4. TensorRT executes quantized model for ultra-low latency
-5. Classification result → Industrial Ethernet command
-6. Pneumatic gates redirect vehicle (A/B sorting)
+**Planned data flow:**
+1. A sensor detects a bottle in position and triggers the cameras
+2. The Jetson crops and resizes the images, then classifies them
+3. The result goes to the PLC over Industrial Ethernet
+4. The PLC triggers the pneumatic arm to remove a defective bottle
+5. Results are logged locally, with periodic summaries sent to the cloud
 
 ---
 
@@ -171,217 +168,61 @@ The complete edge AI system comprises three layers:
 
 ```
 Explainable-and-Edge-Al/
-├── README.md                      # Project documentation (this file)
-├── Part-I-Medical-XAI/
-│   ├── notebooks/
-│   │   ├── 01_data_exploration.ipynb
-│   │   ├── 02_model_training.ipynb
-│   │   ├── 03_gradcam_implementation.ipynb
-│   │   ├── 04_lime_implementation.ipynb
-│   │   └── 05_xai_comparison.ipynb
-│   ├── src/
-│   │   ├── model. py               # ResNet50 architecture
-│   │   ├── gradcam.py             # Grad-CAM implementation
-│   │   ├── lime_explainer.py      # LIME integration
-│   │   └── utils.py               # Utility functions
-│   ├── data/
-│   │   ├── train/
-│   │   ├── val/
-│   │   └── test/
-│   ├── results/
-│   │   ├── attention_maps/
-│   │   └── performance_metrics. json
-│   └── requirements. txt
-├── Part-II-Edge-AI/
-│   ├── notebooks/
-│   │   ├── 01_baseline_model.ipynb
-│   │   ├── 02_one_shot_pruning.ipynb
-│   │   ├── 03_iterative_pruning.ipynb
-│   │   ├── 04_quantization. ipynb
-│   │   └── 05_edge_deployment.ipynb
-│   ├── src/
-│   │   ├── mobilenetv2.py         # Model definition
-│   │   ├── pruning.py             # Pruning algorithms (L2, Taylor)
-│   │   ├── quantization. py        # Model quantization
-│   │   ├── jetson_inference.py    # TensorRT deployment
-│   │   └── utils.py               # Utility functions
-│   ├── models/
-│   │   ├── baseline_model.pt      # Original model
-│   │   ├── pruned_model.pt        # Optimized model
-│   │   └── quantized_model.trt    # TensorRT engine
-│   ├── data/
-│   │   ├── train/
-│   │   └── test/
-│   ├── results/
-│   │   ├── pruning_comparison.csv
-│   │   ├── latency_benchmarks.json
-│   │   └── deployment_logs/
-│   └── requirements.txt
-├── assets/
-│   ├── images/
-│   │   ├── medical_xai_pipeline.png
-│   │   ├── attention_maps_examples.png
-│   │   ├── edge_system_architecture.png
-│   │   └── performance_comparison.png
-│   └── diagrams/
-├── docs/
-│   ├── INSTALLATION.md            # Detailed setup instructions
-│   ├── MEDICAL_XAI_GUIDE.md       # Part I documentation
-│   ├── EDGE_AI_GUIDE.md           # Part II documentation
-│   ├── METHODOLOGY.md             # Research methodology
-│   └── RESULTS.md                 # Detailed results & analysis
-└── . gitignore
+├── README.md
+├── Pneumonia_Detection .ipynb          # Part I: ResNet50, Grad-CAM and LIME, with results
+├── index.py                            # Part I: short script version (ResNet50)
+├── main.py                             # Part I: DenseNet121 variant with Grad-CAM++ and LIME
+├── best_densenet_chestxray_final.pth   # Trained weights used by main.py
+├── chest_xray/                         # Chest X-ray images (train, val, test)
+├── EdgeAI_Pruning_Final.ipynb          # Part II: pruning experiments, with results
+├── Assignment 2_Task_2.pdf             # Part II: edge system design
+└── Portfolio_2_presentation.pptx       # Slides for both parts
 ```
 
 ---
 
 ## Installation
 
-### Prerequisites
-
-- Python 3.8 or higher
-- Git
-- CUDA 11.0+ (for GPU acceleration)
-- pip or conda for package management
-- For Edge Deployment: NVIDIA Jetson Nano with JetPack 4.6+
-
-### Clone the Repository
+You need Python 3 and Git. A CUDA GPU is optional but makes training much faster.
 
 ```bash
 git clone https://github.com/PrahasHegde/Explainable-and-Edge-Al.git
 cd Explainable-and-Edge-Al
+
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+pip install torch torchvision numpy matplotlib pillow opencv-python scikit-image scikit-learn lime grad-cam jupyter
 ```
 
-### Part I:  Medical XAI Setup
-
-```bash
-# Create virtual environment
-python -m venv venv_medical
-source venv_medical/bin/activate  # On Windows: venv_medical\Scripts\activate
-
-# Install dependencies
-cd Part-I-Medical-XAI
-pip install -r requirements. txt
-```
-
-**Key Dependencies:**
-- TensorFlow/PyTorch
-- OpenCV
-- Matplotlib/Seaborn
-- scikit-learn
-- jupyter
-
-### Part II: Edge AI Setup
-
-```bash
-# Create virtual environment
-python -m venv venv_edge
-source venv_edge/bin/activate  # On Windows: venv_edge\Scripts\activate
-
-# Install dependencies
-cd Part-II-Edge-AI
-pip install -r requirements.txt
-```
-
-**Key Dependencies:**
-- PyTorch
-- TensorRT (for Jetson deployment)
-- ONNX
-- OpenCV
-- NumPy
-
-### For Jetson Nano Deployment
-
-```bash
-# SSH into Jetson Nano
-ssh your_user@jetson_nano_ip
-
-# Install JetPack dependencies
-sudo apt-get update
-sudo apt-get install python3-pip
-
-# Install TensorRT (pre-installed in JetPack)
-# Install pytorch with ARM support
-pip3 install torch torchvision torchaudio
-```
+The dataset is part of the repository, so the clone takes a while.
 
 ---
 
 ## Usage
 
-### Part I:  Explainable AI in Medical Imaging
-
-#### Training the Model
+### Part I: Explainable AI in Medical Imaging
 
 ```bash
-cd Part-I-Medical-XAI
-python src/train. py --epochs 50 --batch-size 32 --learning-rate 0.001
+jupyter notebook "Pneumonia_Detection .ipynb"
 ```
 
-#### Generating Explanations
+Set `INPUT_PATH` in the notebook to `chest_xray` before running it. It trains the classifier, evaluates it on the test set and compares Grad-CAM with LIME.
+
+The two scripts already use that folder:
 
 ```bash
-# Using Grad-CAM
-python src/gradcam.py --image path/to/chest_xray.jpg --model path/to/model.pth
-
-# Using LIME
-python src/lime_explainer.py --image path/to/chest_xray.jpg --model path/to/model.pth
+python index.py   # ResNet50: trains for one epoch, then shows Grad-CAM and LIME
+python main.py    # DenseNet121: loads the saved weights, then shows Grad-CAM++ and LIME
 ```
-
-#### Interactive Notebook
-
-```bash
-jupyter notebook notebooks/05_xai_comparison.ipynb
-```
-
-This notebook demonstrates:
-- Side-by-side Grad-CAM and LIME comparisons
-- Classification confidence scores
-- Clinician-friendly visualization
 
 ### Part II: Edge AI for Industry 4.0
 
-#### Pruning Experiments
-
 ```bash
-cd Part-II-Edge-AI
-
-# One-Shot Pruning
-python src/pruning.py --method one-shot --sparsity 0.5 --model models/baseline_model.pt
-
-# Iterative L2 Pruning
-python src/pruning.py --method iterative-l2 --sparsity 0.5 --model models/baseline_model.pt
-
-# Iterative Taylor Pruning
-python src/pruning.py --method iterative-taylor --sparsity 0.5 --model models/baseline_model.pt
+jupyter notebook EdgeAI_Pruning_Final.ipynb
 ```
 
-#### Model Quantization
-
-```bash
-python src/quantization.py --model models/pruned_model.pt --output models/quantized_model. onnx
-```
-
-#### Jetson Nano Deployment
-
-```bash
-# On Jetson Nano
-python src/jetson_inference.py --model models/quantized_model.trt --camera gige --output-port 50000
-
-# Monitor performance
-python src/benchmark.py --model models/quantized_model. trt --num-iterations 1000
-```
-
-#### Performance Benchmarking
-
-```bash
-jupyter notebook notebooks/05_edge_deployment.ipynb
-```
-
-This notebook includes:
-- Latency measurements
-- Throughput benchmarks
-- Accuracy comparison across optimization methods
+This downloads CIFAR-10, runs all four pruning experiments, and prints and plots the comparison.
 
 ---
 
@@ -391,10 +232,10 @@ This notebook includes:
 
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| **Model Architecture** | ResNet50 (TensorFlow/PyTorch) | Feature extraction & classification |
+| **Model Architecture** | ResNet50 (PyTorch) | Feature extraction & classification |
 | **XAI Method 1** | Grad-CAM | Gradient-based attention visualization |
 | **XAI Method 2** | LIME | Local perturbation-based explanation |
-| **Visualization** | Matplotlib, Plotly | Interactive result visualization |
+| **Visualization** | Matplotlib | Result visualization |
 | **Data Processing** | OpenCV, Pillow | Image preprocessing |
 | **Evaluation** | scikit-learn | Metrics calculation |
 
@@ -404,17 +245,9 @@ This notebook includes:
 |-----------|-----------|---------|
 | **Base Model** | ResNet18 | Pre-trained model used for the pruning experiments |
 | **Pruning** | PyTorch Native | L2 & Taylor pruning implementation |
-| **Quantization** | TensorRT, ONNX | Model compression |
-| **Deployment** | NVIDIA Jetson Nano | Edge inference |
-| **Communication** | Industrial Ethernet | Factory integration |
-| **Sensing** | GigE Vision | High-speed camera interfacing |
+| **Dataset** | CIFAR-10 | Fine-tuning and evaluation |
 
-### Cross-Project
-
-- **Version Control:** Git & GitHub
-- **Documentation:** Markdown, Jupyter Notebooks
-- **Reproducibility:** Requirements. txt, conda environments
-- **Deployment:** Docker (optional)
+The system design also proposes TensorRT, a Jetson Orin Nano, GigE Vision cameras and Industrial Ethernet. None of these were used in the experiments.
 
 ---
 
@@ -425,9 +258,9 @@ This notebook includes:
 **Classification Performance:**
 ```
 Accuracy:   87%
-Precision: 84%
+Precision: 86%
 Recall:    94% ✓ (Critical for medical imaging)
-F1-Score:  89%
+F1-Score:  90%
 ```
 
 **Explainability Comparison:**
@@ -466,7 +299,7 @@ Measured on CIFAR-10. The accuracy gain includes five extra epochs of fine-tunin
 ### Edge AI
 1. **Iterative pruning outperformed one-shot**: 85.55% (Taylor) and 83.07% (L2), against 72.78% and 69.66% one-shot, probably helped by more fine-tuning
 2. **Half the filters can go**: the compressed file shrank by 45% with no loss of accuracy in the iterative runs
-3. **Hardware-aware optimization**: Jetson Nano deployment requires TensorRT optimization
+3. **Zeroing is not removing**: to run faster on a device, the pruned filters would have to be physically removed, which was not done here
 
 ---
 
